@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NPT Converter Pro - Python Version</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; scroll-behavior: smooth; }
+        .result-table th, .result-table td { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
+        .result-table th { background-color: #f3f4f6; text-align: left; font-weight: 600; }
+        .diff-pos { color: #16a34a; } /* Verde para aumentos aceitáveis */
+        .diff-neg { color: #dc2626; } /* Vermelho para reduções */
+        .central-access-validation-overlay {
+            background-color: rgba(254, 242, 242, 0.95); 
+            border: 2px solid #ef4444;
+            padding: 1rem; border-radius: 0.5rem; margin-top: 1rem;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            #results-section, #results-section * { visibility: visible; }
+            #results-section { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none !important; }
+        }
+        /* Animação suave */
+        .fade-in { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <header class="bg-white shadow-md no-print">
+        <div class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="flex h-16 items-center justify-between">
+                <div class="flex items-center">
+                    <svg class="h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z" />
+                    </svg>
+                    <span class="ml-3 text-xl font-bold text-gray-800">NPT Converter Pro <span class="text-xs font-normal text-white bg-blue-600 px-2 py-1 rounded ml-2">Python Backend</span></span>
+                </div>
+                <div>
+                    <button onclick="window.print()" class="text-sm font-semibold text-gray-600 hover:text-gray-800 mr-4">Imprimir</button>
+                    <button onclick="alert('Sistema conectado ao banco de dados SQL via Python Flask.')" class="text-sm font-semibold text-green-600 hover:text-green-800">Status: Online</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8 max-w-6xl">
+        
+        <div id="tips-panel" class="bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 rounded-r-lg mb-8 relative no-print fade-in">
+            <p class="font-bold">Dica Clínica</p>
+            <p id="tip-text" class="text-sm">O backend Python agora verifica automaticamente a osmolaridade para definir a via de acesso.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 bg-white p-6 rounded-xl shadow-md no-print">
+            
+            <div class="border-r-0 md:border-r border-gray-200 pr-0 md:pr-8">
+                <h2 class="text-xl font-semibold mb-4 text-blue-700">1. Dieta Prescrita</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Selecione a NPT prescrita:</label>
+                        <select id="prescribed-diet" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            {% for diet in diets %}
+                            <option value="{{ diet.key }}" style="color: {{ '#dc2626' if diet.access == 'Central' else '#2563eb' }}">
+                                {{ diet.name }} ({{ diet.volume }} mL) - {{ diet.access }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Velocidade de infusão (mL/hr):</label>
+                        <input type="number" id="prescribed-rate" placeholder="Ex: 62.5" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Duração da infusão (horas):</label>
+                        <input type="number" id="infusion-duration" value="24" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="text-xl font-semibold mb-4 text-green-700">2. Dieta Disponível para Conversão</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Selecione a NPT em estoque:</label>
+                        <select id="available-diet" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500">
+                            {% for diet in diets %}
+                            <option value="{{ diet.key }}" style="color: {{ '#dc2626' if diet.access == 'Central' else '#2563eb' }}">
+                                {{ diet.name }} ({{ diet.volume }} mL) - {{ diet.access }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-6 no-print">
+            <button id="calculate-btn" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-300 text-lg shadow-lg">
+                <span id="btn-text">Analisar Conversão (Python)</span>
+                <span id="btn-spinner" class="hidden">Processando...</span>
+            </button>
+        </div>
+
+        <div id="results-section" class="mt-10"></div>
+
+    </main>
+
+    <script>
+        document.getElementById('calculate-btn').addEventListener('click', async () => {
+            // UI Loading
+            const btn = document.getElementById('calculate-btn');
+            const btnText = document.getElementById('btn-text');
+            const btnSpinner = document.getElementById('btn-spinner');
+            
+            btn.disabled = true;
+            btnText.classList.add('hidden');
+            btnSpinner.classList.remove('hidden');
+
+            const payload = {
+                prescribed_key: document.getElementById('prescribed-diet').value,
+                available_key: document.getElementById('available-diet').value,
+                rate: document.getElementById('prescribed-rate').value,
+                duration: document.getElementById('infusion-duration').value
+            };
+
+            if (!payload.rate || !payload.duration) {
+                alert("Por favor, preencha velocidade e duração.");
+                resetBtn();
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/calculate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+
+                if (data.error) {
+                    alert('Erro: ' + data.error);
+                } else {
+                    renderResults(data);
+                }
+
+            } catch (err) {
+                alert('Erro de conexão com o servidor Python.');
+                console.error(err);
+            } finally {
+                resetBtn();
+            }
+
+            function resetBtn() {
+                btn.disabled = false;
+                btnText.classList.remove('hidden');
+                btnSpinner.classList.add('hidden');
+            }
+        });
+
+        function renderResults(data) {
+            const section = document.getElementById('results-section');
+            const pNutrients = data.prescribed_nutrients;
+            const aNutrients = data.available_nutrients;
+
+            const rows = [
+                {label: 'Aminoácidos (g)', p: pNutrients.amino_acids, a: aNutrients.amino_acids},
+                {label: 'Kcal Não Proteica', p: pNutrients.non_protein_kcal, a: aNutrients.non_protein_kcal},
+                {label: 'Lipídios (g)', p: pNutrients.lipids, a: aNutrients.lipids},
+                {label: 'Carboidratos (g)', p: pNutrients.carbohydrates, a: aNutrients.carbohydrates},
+                {label: 'Sódio (mmol)', p: pNutrients.na, a: aNutrients.na},
+                {label: 'Potássio (mmol)', p: pNutrients.k, a: aNutrients.k},
+                {label: 'Magnésio (mmol)', p: pNutrients.mg, a: aNutrients.mg},
+                {label: 'Cálcio (mmol)', p: pNutrients.ca, a: aNutrients.ca},
+                {label: 'Fosfato (mmol)', p: pNutrients.po4, a: aNutrients.po4},
+            ];
+
+            let tableRows = rows.map(r => {
+                const diff = r.p > 0 ? ((r.a - r.p) / r.p) * 100 : 0;
+                const diffClass = Math.abs(diff) > 10 ? 'diff-neg font-bold' : 'diff-pos';
+                return `<tr>
+                    <td>${r.label}</td>
+                    <td>${r.p.toFixed(1)}</td>
+                    <td>${r.a.toFixed(1)}</td>
+                    <td class="${diffClass}">${diff > 0 ? '+' : ''}${diff.toFixed(1)}%</td>
+                </tr>`;
+            }).join('');
+
+            let accessHTML = '';
+            const pAccess = data.prescribed_diet.access;
+            const aAccess = data.available_diet.access;
+
+            if (pAccess !== aAccess) {
+                if (aAccess === 'Central') {
+                    accessHTML = `
+                    <div class="central-access-validation-overlay text-red-700 animate-pulse">
+                        <div class="flex items-center">
+                            <svg class="w-8 h-8 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            <div>
+                                <h3 class="font-bold text-lg">ALERTA CRÍTICO DE SEGURANÇA</h3>
+                                <p>A dieta original era <strong>${pAccess}</strong>, mas a nova dieta exige acesso <strong>CENTRAL</strong>.</p>
+                                <p class="text-sm mt-1">Certifique-se que o paciente possui cateter central antes de infundir.</p>
+                            </div>
+                        </div>
+                    </div>`;
+                } else {
+                    accessHTML = `<div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mt-4"><p class="font-bold">Aviso:</p><p>Mudança de via: Central -> Periférico. Seguro para infundir.</p></div>`;
+                }
+            } else {
+                accessHTML = `<div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 mt-4"><p class="font-bold">Via Compatível:</p><p>Ambas as dietas usam via ${aAccess}.</p></div>`;
+            }
+
+            section.innerHTML = `
+                <div class="result-block bg-white p-6 rounded-xl shadow-lg fade-in relative">
+                    <h2 class="text-2xl font-bold mb-4 text-center text-gray-800">Resultado da Análise</h2>
+                    
+                    <div class="text-center mb-6 p-6 bg-blue-50 rounded-lg border border-blue-100">
+                        <p class="text-gray-600 uppercase text-xs font-bold tracking-wider">Nova Velocidade de Infusão</p>
+                        <p class="text-4xl font-extrabold text-blue-600 mt-2">${data.new_rate} <span class="text-lg text-gray-500">mL/hr</span></p>
+                        <p class="text-sm text-gray-500 mt-2">Volume Total: <strong>${data.total_volume} mL</strong> em ${data.duration}h</p>
+                    </div>
+
+                    ${accessHTML}
+
+                    <div class="overflow-x-auto mt-6">
+                        <table class="w-full result-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>Componente</th>
+                                    <th>Prescrito (Original)</th>
+                                    <th>Disponível (Novo)</th>
+                                    <th>Diferença</th>
+                                </tr>
+                            </thead>
+                            <tbody>${tableRows}</tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-8 bg-gray-50 p-4 rounded-md border border-gray-200">
+                        <h4 class="font-bold text-gray-700 mb-2">Sugestão de Evolução (Copiar e Colar)</h4>
+                        <p class="text-sm text-gray-600 font-mono bg-white p-3 border rounded select-all">
+                            Realizada conversão de NPT devido indisponibilidade do item prescrito (${data.prescribed_diet.name}).
+                            Nova conduta: ${data.available_diet.name} na velocidade de ${data.new_rate} mL/hr (${data.duration}h).
+                            Via de acesso requerida: ${data.available_diet.access}.
+                            ${Math.abs(((data.available_nutrients.amino_acids - data.prescribed_nutrients.amino_acids)/data.prescribed_nutrients.amino_acids)*100) > 10 ? 'Atenção: Variação significativa na oferta proteica.' : 'Mantido aporte nutricional equivalente.'}
+                        </p>
+                    </div>
+                </div>
+            `;
+            section.scrollIntoView({ behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
